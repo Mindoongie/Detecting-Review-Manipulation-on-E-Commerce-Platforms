@@ -1,0 +1,24 @@
+# Cấu hình chung cho toàn pipeline. Mọi module đọc từ đây, không hard-code.
+seed: 42
+
+dataset:
+  name: yelpchi            # yelpchi | yelpnyc | yelpzip | mock
+  raw_dir: data/raw/yelpchi
+  interim_dir: data/interim/yelpchi
+  format: parquet          # parquet (mặc định) | csv
+
+snapshot:
+  freq: W                  # W = cuối mỗi tuần (Chủ nhật), M = cuối mỗi tháng
+  # Mốc cắt tính theo ngày (YelpChi chỉ có ngày, không có giờ).
+  # Review có date <= cutoff được coi là "đã quan sát" tại cutoff.
+  # Lô chấm điểm của cutoff t = review có date trong (cutoff_trước, t].
+  min_history_days: 0      # bỏ qua các mốc cắt quá sớm nếu cần
+
+mock:
+  n_users: 8000
+  n_products: 150
+  n_reviews: 20000
+  n_groups: 12
+  start: "2009-01-01"
+  end: "2012-12-31"
+  filtered_rate: 0.13

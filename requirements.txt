@@ -1,0 +1,13 @@
+# Lõi (GĐ1)
+numpy>=1.26
+pandas>=2.1
+pyarrow>=14
+pyyaml>=6
+scikit-learn>=1.4
+pytest>=8
+psutil>=5.9
+# Các module sau (GĐ2+), cài khi cần
+# mlxtend>=0.23        # FP-Growth (TV2)
+# datasketch>=1.6      # MinHash/LSH (TV3)
+# lightgbm>=4          # B1-B3 (TV5)
+# networkx>=3          # trực quan hóa nhóm (TV2)

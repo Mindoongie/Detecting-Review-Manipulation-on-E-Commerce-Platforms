@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+# Dữ liệu: không commit raw/interim (dung lượng lớn, có điều khoản sử dụng riêng)
+data/raw/*
+data/interim/*
+data/mock/*
+!data/**/.gitkeep
+outputs/
