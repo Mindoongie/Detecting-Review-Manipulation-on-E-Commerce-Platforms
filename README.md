@@ -87,7 +87,7 @@ tx = build_transactions(df, TxConfig.from_dict(cfg["mining"]))
 - Chi tiết: [`docs/lanh_giai_doan_1.md`](docs/lanh_giai_doan_1.md).
 
 ```bash
-python -m text_pipeline.cli --input data/mock/reviews_text.jsonl \
+python -m src.text_pipeline.cli --input data/mock/reviews_text.jsonl \
   --config configs/text_stage1.json --train-cutoff 2024-01-10 \
   --val-cutoff 2024-01-20 --out outputs/demo_text_stage1
 ```

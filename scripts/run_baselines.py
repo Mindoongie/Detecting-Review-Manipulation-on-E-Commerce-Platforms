@@ -29,6 +29,10 @@ import yaml
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT_DIR)
 
+# Windows console mặc định dùng cp1252; ép UTF-8 để in tiếng Việt không lỗi.
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
+
 from src.data_loader import load_or_generate, print_data_summary
 from src.features.b0_features import extract_b0_features
 from src.features.b1_features import B1FeatureExtractor
