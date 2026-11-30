@@ -1,0 +1,53 @@
+# Cấu hình pipeline một lệnh (TV1 · GĐ2):  python scripts/run_pipeline.py
+# raw/mock -> kiểm schema -> chia Train/Val/Test (TV5) -> đặc trưng B0..B3 -> kiểm rò rỉ -> huấn luyện -> so sánh trên Validation
+# Tập Test KHÔNG được chấm ở đây (chỉ mở ở GĐ4).
+
+seed: 42
+
+data:
+  source: mock                 # mock | interim
+  dataset: mock                # tên dataset khi source=interim (thư mục data/interim/<dataset>/)
+  interim_dir: data/interim
+  raw_dir: data/raw            # nếu chưa có interim mà có raw/<dataset>/ thì tự ingest
+  mock_config: configs/default.yaml   # tham số mock lấy ở mục `mock` của file này
+
+snapshot_freq: W               # phải trùng giữa split (TV5), B1, cặp, khai phá nhóm
+
+split:                         # giao thức của TV5 (src/temporal_split.py)
+  train_ratio: 0.70
+  val_ratio: 0.15
+  test_ratio: 0.15
+  align_boundary: true
+
+stages:
+  pairs:                       # B2 — bản tham chiếu src/drm/stages/pairs.py (TV2 thay khi bàn giao)
+    enabled: true
+  groups:                      # B3 — giao dịch TV2 + FP-Max (src/drm/stages/groups.py)
+    enabled: true
+    mining_freq: W
+    min_size: 2
+    max_len: 15
+    max_groups: 500
+    min_history_days: 60
+    tx_config: configs/default.yaml   # lấy mục `mining` (định nghĩa giao dịch của TV2)
+  group_features:              # fpg_ + gcs_ (GCS tham chiếu, dùng clean_text của TV3)
+    enabled: true
+  temporal:                    # TV4 — node src/group-temporal.mjs
+    enabled: true
+    config: configs/temporal-stage2.json
+
+leakcheck:
+  future_invariance: true      # chạy lại stage trên dữ liệu cắt cụt tại các mốc dưới đây
+  cutoffs: split               # split = cuối Train và cuối Validation; hoặc list ngày "YYYY-MM-DD"
+  stages: [pairs, groups, temporal]
+
+model:                         # dùng lại code TV5 (src/models/baseline.py)
+  types: [logistic_regression, lightgbm]
+  params_from: config/config.yaml    # tham số mô hình + metric lấy từ config của TV5
+
+levels:                        # tiền tố cột đưa vào từng mức (B0/B1 do TV5 trích)
+  B2: [pair_]
+  B3: [pair_, fpg_, gcs_, tmp_]
+
+output_dir: outputs/pipeline
+cache: true                    # dùng lại bảng đặc trưng đã tính nếu dữ liệu + cấu hình không đổi

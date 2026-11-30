@@ -10,3 +10,5 @@ where = ["src"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+# numpy 2.2 + pandas 2.3 báo DeprecationWarning "generic unit" cho mọi pd.Timedelta(days=...) — không ảnh hưởng kết quả
+filterwarnings = ["ignore:The 'generic' unit for NumPy timedelta:DeprecationWarning"]

@@ -60,6 +60,19 @@ feats = compute_by_snapshot(reviews, my_features, freq="W")   # tự kiểm tra 
 `data/mock/` còn có `groups`, `group_members`, `group_products`, `group_reviews` chứa các nhóm cấu kết
 "thật" đã cài sẵn (`method='synthetic'`) để TV2–TV4 tự kiểm module của mình.
 
+### TV1 · GĐ2 — Pipeline một lệnh & kiểm rò rỉ tự động
+
+```powershell
+python scripts/run_pipeline.py                                    # mock -> B0, B1, B2, B3 trên Validation
+python scripts/run_pipeline.py --source interim --dataset yelpchi # dữ liệu thật
+```
+
+- `src/drm/pipeline.py`: nạp + kiểm schema → split TV5 → stage B2/B3 → kiểm rò rỉ → B0/B1 TV5 → huấn luyện.
+- `src/drm/leakcheck.py`: kiểm cấu trúc, bằng chứng nhóm, bất biến tương lai (cắt cụt dữ liệu), bất biến nhãn.
+- `src/drm/stages/`: bản tham chiếu B2 (`pairs.py`), FP-Max trên giao dịch TV2 (`groups.py`),
+  `fpg_`/`gcs_` (`group_features.py`, dùng `clean_text` của TV3), cầu nối Node cho TV4 (`temporal_bridge.py`).
+- Cấu hình `configs/pipeline.yaml`; chi tiết và hợp đồng stage: [`docs/pipeline.md`](docs/pipeline.md).
+
 ### TV2 — Định nghĩa giao dịch & khai phá tập phổ biến (nhánh `cuc`)
 
 - `src/rmd/tv2/degree_eda.py`: thống kê phân phối bậc User–Product, user ít hoạt động, sản phẩm hot.
@@ -134,6 +147,7 @@ python scripts/run_baselines.py --real-data   # dữ liệu thật trong data/pr
 
 - Dữ liệu & schema: [`docs/data.md`](docs/data.md), [`docs/schema.md`](docs/schema.md)
 - Snapshot chống rò rỉ: [`docs/snapshot.md`](docs/snapshot.md)
+- Pipeline một lệnh & kiểm rò rỉ tự động (TV1 GĐ2): [`docs/pipeline.md`](docs/pipeline.md)
 - TV2: [`docs/tv2_transaction_definition.md`](docs/tv2_transaction_definition.md)
 - TV3: [`docs/lanh_giai_doan_1.md`](docs/lanh_giai_doan_1.md)
 - TV4: [`docs/hien_giai_doan_1.md`](docs/hien_giai_doan_1.md),

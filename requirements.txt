@@ -11,6 +11,6 @@ pytest>=8.0.0
 # Baseline B1 (TV5)
 lightgbm>=3.3.0
 # Các module sau (GĐ2+), cài khi cần
-# mlxtend>=0.23        # FP-Growth (TV2)
+mlxtend>=0.23          # FP-Growth/FP-Max (TV2, pipeline GĐ2)
 # datasketch>=1.6      # MinHash/LSH (TV3)
 # networkx>=3          # trực quan hóa nhóm (TV2)
