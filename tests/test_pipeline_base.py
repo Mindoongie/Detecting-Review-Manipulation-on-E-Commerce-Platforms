@@ -105,3 +105,23 @@ def test_load_metadata_format(tmp_path):
     df = load_raw(tmp_path, "yelpnyc")
     assert list(df["label"]) == [0, 1]
     assert list(df["text"]) == ["lovely", "terrible"]
+
+
+def test_load_yelpzip_csv_format(tmp_path):
+    (tmp_path / "yelpzip.csv").write_text(
+        "﻿,user_id,prod_id,rating,label,date,text,tag\n"
+        '5,10,0,1.0,-1,2014-11-16,"Bad, not good.",fake\n'
+        "7,11,0,5.0,1,2014-11-15,Great!,real\n", encoding="utf-8")
+    df = load_raw(tmp_path, "yelpzip")
+    assert list(df["review_id"]) == ["yelpzip_0000007", "yelpzip_0000005"]   # sắp theo ngày
+    assert list(df["label"]) == [0, 1]                                       # -1 = bị lọc
+    assert list(df["product_id"]) == ["0", "0"]
+    assert df.loc[1, "text"] == "Bad, not good."                              # giữ text gốc
+
+
+def test_load_yelpzip_csv_rejects_tag_mismatch(tmp_path):
+    (tmp_path / "yelpzip.csv").write_text(
+        ",user_id,prod_id,rating,label,date,text,tag\n0,10,0,1.0,1,2014-11-16,x,fake\n",
+        encoding="utf-8")
+    with pytest.raises(ValueError, match="tag"):
+        load_raw(tmp_path, "yelpzip")

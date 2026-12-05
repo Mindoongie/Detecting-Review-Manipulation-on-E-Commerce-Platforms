@@ -2,9 +2,9 @@
 seed: 42
 
 dataset:
-  name: yelpchi            # yelpchi | yelpnyc | yelpzip | mock
-  raw_dir: data/raw/yelpchi
-  interim_dir: data/interim/yelpchi
+  name: yelpzip            # yelpchi | yelpnyc | yelpzip | mock
+  raw_dir: data/raw/yelpzip
+  interim_dir: data/interim/yelpzip
   format: parquet          # parquet (mặc định) | csv
 
 snapshot:

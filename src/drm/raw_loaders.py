@@ -13,7 +13,12 @@ Hỗ trợ 3 định dạng nguồn (tự nhận diện theo file trong thư m�
        reviewContent  : user_id \\t prod_id \\t date \\t text
    Không có review_id gốc -> sinh review_id ổn định từ thứ tự dòng của file metadata.
 
-3) "csv" — một file CSV bất kỳ, ánh xạ cột qua tham số `columns`.
+3) "yelpzip_csv" — bản CSV một file của YelpZip (Rayana & Akoglu 2015) hay gặp trên mạng:
+       ,user_id,prod_id,rating,label,date,text,tag      (cột đầu = số thứ tự dòng)
+   label -1 / tag "fake" = bị lọc (label=1); label 1 / tag "real" = recommended (label=0).
+   Text là bản gốc (chưa làm sạch). review_id = "yelpzip_" + số thứ tự dòng gốc.
+
+4) "csv" — một file CSV bất kỳ, ánh xạ cột qua tham số `columns`.
 """
 from __future__ import annotations
 
@@ -34,7 +39,12 @@ def detect_format(raw_dir: str | Path) -> str:
         return "sqlite"
     if (raw_dir / "metadata").exists() or (raw_dir / "metadata.txt").exists():
         return "metadata"
-    if list(raw_dir.glob("*.csv")):
+    csvs = sorted(raw_dir.glob("*.csv"))
+    if csvs:
+        with open(csvs[0], encoding="utf-8-sig", errors="replace") as f:
+            header = {c.strip() for c in f.readline().split(",")}
+        if {"user_id", "prod_id", "label", "date", "text"} <= header:
+            return "yelpzip_csv"
         return "csv"
     raise FileNotFoundError(
         f"Không nhận diện được dữ liệu thô trong {raw_dir}. Xem docs/data.md để biết cần đặt file nào.")
@@ -131,9 +141,43 @@ def load_metadata(raw_dir: str | Path, dataset: str) -> pd.DataFrame:
     return _finish(_drop_unusable(out), dataset)
 
 
+YELPZIP_LABELS = {"-1": 1, "1": 0}        # -1 = bị lọc (fake), 1 = recommended (real)
+YELPZIP_TAGS = {"fake": "-1", "real": "1"}
+
+
+def load_yelpzip_csv(path: str | Path, dataset: str = "yelpzip") -> pd.DataFrame:
+    """Đọc yelpzip.csv. Kiểm tra cột `tag` khớp `label` (nếu có) rồi chuẩn hóa về REVIEWS."""
+    df = pd.read_csv(path, dtype=str, encoding="utf-8-sig", keep_default_na=False, na_values=[""])
+    # Cột đầu không tên (vd "Unnamed: 0") là số thứ tự dòng gốc; không có thì dùng thứ tự đọc.
+    first = df.columns[0]
+    row_no = pd.to_numeric(df[first], errors="coerce") if first.startswith("Unnamed") or first == "" else None
+    if row_no is None or row_no.isna().any() or row_no.duplicated().any():
+        row_no = pd.Series(range(len(df)), index=df.index)
+    lab = df["label"].str.strip().str.replace(r"\.0$", "", regex=True)
+    if "tag" in df.columns:
+        mism = df["tag"].str.strip().str.lower().map(YELPZIP_TAGS).ne(lab) & lab.notna()
+        if mism.any():
+            raise ValueError(f"{int(mism.sum())} dòng có tag không khớp label trong {path}")
+    out = pd.DataFrame({
+        "review_id": [f"{dataset}_{int(i):07d}" for i in row_no],
+        "user_id": df["user_id"].str.strip(),
+        "product_id": df["prod_id"].str.strip(),
+        "timestamp": parse_dates(df["date"]),
+        "rating": pd.to_numeric(df["rating"], errors="coerce").round().astype("Int8"),
+        "text": df["text"].astype("string"),
+        "label": lab.map(YELPZIP_LABELS).astype("Int8"),
+        "label_raw": lab.astype("string"),
+    })
+    return _finish(_drop_unusable(out), dataset)
+
+
 def load_csv(path: str | Path, dataset: str, columns: dict[str, str] | None = None,
-             filtered_values=("1", "Y", "YR", "-1", "filtered", "fake", "True")) -> pd.DataFrame:
-    """columns: ánh xạ {tên_cột_chuẩn: tên_cột_trong_file}."""
+             filtered_values=("Y", "YR", "filtered", "fake", "True")) -> pd.DataFrame:
+    """columns: ánh xạ {tên_cột_chuẩn: tên_cột_trong_file}.
+
+    filtered_values: các giá trị nhãn coi là "bị lọc". Mặc định KHÔNG gồm "1"/"-1" vì hai quy ước
+    ngược nhau (YelpZip: -1 = lọc, 1 = recommended); file dùng số thì phải truyền tường minh.
+    """
     df = pd.read_csv(path, dtype=str)
     columns = columns or {}
     get = lambda k: df[columns.get(k, k)] if columns.get(k, k) in df.columns else pd.Series(pd.NA, index=df.index)
@@ -177,6 +221,9 @@ def load_raw(raw_dir: str | Path, dataset: str, fmt: str | None = None, **kw) ->
         df = load_sqlite(raw_dir, dataset)
     elif fmt == "metadata":
         df = load_metadata(raw_dir, dataset)
+    elif fmt == "yelpzip_csv":
+        path = kw.pop("path", None) or sorted(Path(raw_dir).glob("*.csv"))[0]
+        df = load_yelpzip_csv(path, dataset)
     elif fmt == "csv":
         path = kw.pop("path", None) or sorted(Path(raw_dir).glob("*.csv"))[0]
         df = load_csv(path, dataset, **kw)
