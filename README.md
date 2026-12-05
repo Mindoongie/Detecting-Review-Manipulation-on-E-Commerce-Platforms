@@ -64,7 +64,7 @@ feats = compute_by_snapshot(reviews, my_features, freq="W")   # tự kiểm tra 
 
 ```powershell
 python scripts/run_pipeline.py                                    # mock -> B0, B1, B2, B3 trên Validation
-python scripts/run_pipeline.py --source interim --dataset yelpchi # dữ liệu thật
+python scripts/run_pipeline.py --source interim --dataset yelpzip # dữ liệu thật yelpzip
 ```
 
 - `src/drm/pipeline.py`: nạp + kiểm schema → split TV5 → stage B2/B3 → kiểm rò rỉ → B0/B1 TV5 → huấn luyện.
@@ -140,7 +140,7 @@ Module không huấn luyện B1; TV5 ghép bảng feature với nội dung của
 ```bash
 pytest tests/test_tv5_phase1.py -v
 python scripts/run_baselines.py
-python scripts/run_baselines.py --real-data   # dữ liệu thật trong data/processed/ hoặc data/raw/
+python scripts/run_baselines.py --config config/config_yelpzip.yaml  # dữ liệu thật yelpzip
 ```
 
 ## Tài liệu
@@ -156,4 +156,4 @@ python scripts/run_baselines.py --real-data   # dữ liệu thật trong data/pr
 
 ## Raw data
 
-Xem [`docs/data.md`](docs/data.md). Đặt file vào `data/raw/yelpchi/` rồi chạy `python scripts/ingest_raw.py`.
+Xem [`docs/data.md`](docs/data.md). Đặt file vào `data/raw/yelpzip/` (hoặc chạy `python scripts/make_sub_from_zip.py`) rồi chạy `python scripts/ingest_raw.py`.

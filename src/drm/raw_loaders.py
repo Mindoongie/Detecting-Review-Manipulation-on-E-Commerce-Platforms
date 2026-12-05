@@ -42,7 +42,7 @@ def detect_format(raw_dir: str | Path) -> str:
     csvs = sorted(raw_dir.glob("*.csv"))
     if csvs:
         with open(csvs[0], encoding="utf-8-sig", errors="replace") as f:
-            header = {c.strip() for c in f.readline().split(",")}
+            header = {c.strip().lower() for c in f.readline().split(",")}
         if {"user_id", "prod_id", "label", "date", "text"} <= header:
             return "yelpzip_csv"
         return "csv"
@@ -148,9 +148,9 @@ YELPZIP_TAGS = {"fake": "-1", "real": "1"}
 def load_yelpzip_csv(path: str | Path, dataset: str = "yelpzip") -> pd.DataFrame:
     """Đọc yelpzip.csv. Kiểm tra cột `tag` khớp `label` (nếu có) rồi chuẩn hóa về REVIEWS."""
     df = pd.read_csv(path, dtype=str, encoding="utf-8-sig", keep_default_na=False, na_values=[""])
-    # Cột đầu không tên (vd "Unnamed: 0") là số thứ tự dòng gốc; không có thì dùng thứ tự đọc.
+    # Cột đầu không tên (vd "Unnamed: 0" hoặc "unnamed: 0") là số thứ tự dòng gốc; không có thì dùng thứ tự đọc.
     first = df.columns[0]
-    row_no = pd.to_numeric(df[first], errors="coerce") if first.startswith("Unnamed") or first == "" else None
+    row_no = pd.to_numeric(df[first], errors="coerce") if first.lower().startswith("unnamed") or first == "" else None
     if row_no is None or row_no.isna().any() or row_no.duplicated().any():
         row_no = pd.Series(range(len(df)), index=df.index)
     lab = df["label"].str.strip().str.replace(r"\.0$", "", regex=True)

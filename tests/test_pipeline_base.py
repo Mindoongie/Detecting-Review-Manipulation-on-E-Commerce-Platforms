@@ -125,3 +125,14 @@ def test_load_yelpzip_csv_rejects_tag_mismatch(tmp_path):
         encoding="utf-8")
     with pytest.raises(ValueError, match="tag"):
         load_raw(tmp_path, "yelpzip")
+
+
+def test_load_yelpzip_sub_lowercase_unnamed_col(tmp_path):
+    (tmp_path / "yelpzip_sub.csv").write_text(
+        "unnamed: 0,user_id,prod_id,rating,label,date,text,tag\n"
+        '754,5797,9,1.0,-1,2015-01-06,"Not good",fake\n'
+        "755,5798,9,5.0,1,2015-01-05,Great!,real\n", encoding="utf-8")
+    df = load_raw(tmp_path, "yelpzip")
+    assert list(df["review_id"]) == ["yelpzip_0000755", "yelpzip_0000754"]
+    assert list(df["label"]) == [0, 1]
+    assert list(df["product_id"]) == ["9", "9"]

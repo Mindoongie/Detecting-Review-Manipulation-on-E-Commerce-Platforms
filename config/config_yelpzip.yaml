@@ -6,7 +6,7 @@
 data:
   dataset: "YelpZip"
   processed_path: "data/interim/yelpzip/"
-  raw_path: "data/raw/"
+  raw_path: "data/raw/yelpzip/"
   mock_path: "data/mock/"
   # Nếu chưa có data thật trong processed_path / raw_path, dùng realistic mock
   use_mock: false

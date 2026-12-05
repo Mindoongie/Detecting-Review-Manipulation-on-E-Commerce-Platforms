@@ -39,6 +39,10 @@ def _find_data_file(folder: str) -> Optional[str]:
     files = sorted(os.listdir(folder))
     for ext in priority_exts:
         for fname in files:
+            if fname.lower() == f'reviews{ext}':
+                return os.path.join(folder, fname)
+    for ext in priority_exts:
+        for fname in files:
             if fname.lower().endswith(ext):
                 return os.path.join(folder, fname)
     return None
@@ -166,7 +170,7 @@ def _normalize_columns(df: pd.DataFrame) -> pd.DataFrame:
         'review_id': ['review_id', 'reviewid', 'rid'],
         'user_id': ['user_id', 'userid', 'reviewerid', 'reviewer_id', 'uid'],
         'product_id': [
-            'product_id', 'productid', 'restaurantid', 'restaurant_id',
+            'product_id', 'productid', 'prod_id', 'restaurantid', 'restaurant_id',
             'hotelid', 'hotel_id', 'pid', 'business_id',
         ],
         'rating': ['rating', 'star', 'stars', 'score'],
@@ -192,10 +196,27 @@ def _normalize_columns(df: pd.DataFrame) -> pd.DataFrame:
     df = df.rename(columns=col_map).copy()
 
     if 'review_id' not in df.columns:
-        df['review_id'] = [f"r_{i:07d}" for i in range(len(df))]
+        first = str(df.columns[0]) if len(df.columns) > 0 else ''
+        if first.lower().startswith('unnamed') or first == '':
+            row_no = pd.to_numeric(df[first], errors='coerce')
+            if not row_no.isna().any() and not row_no.duplicated().any():
+                df['review_id'] = [f"yelpzip_{int(i):07d}" for i in row_no]
+        if 'review_id' not in df.columns:
+            df['review_id'] = [f"r_{i:07d}" for i in range(len(df))]
 
     if 'label' in df.columns:
-        df['label'] = _normalize_label_series(df['label'])
+        if 'tag' in df.columns:
+            tag_norm = df['tag'].astype(str).str.strip().str.lower()
+            lab_norm = df['label'].astype(str).str.strip().str.replace(r'\.0$', '', regex=True)
+            if set(tag_norm.dropna().unique()).issubset({'fake', 'real'}) and set(lab_norm.dropna().unique()).issubset({'-1', '1'}):
+                mism = tag_norm.map({'fake': '-1', 'real': '1'}).ne(lab_norm)
+                if mism.any():
+                    raise ValueError(f"{int(mism.sum())} dòng có tag không khớp label")
+                df['label'] = lab_norm.map({'-1': 1, '1': 0}).astype(int)
+            else:
+                df['label'] = _normalize_label_series(df['label'])
+        else:
+            df['label'] = _normalize_label_series(df['label'])
 
     return df
 

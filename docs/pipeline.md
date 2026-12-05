@@ -2,7 +2,7 @@
 
 ```powershell
 python scripts/run_pipeline.py                                    # mock, cấu hình configs/pipeline.yaml
-python scripts/run_pipeline.py --source interim --dataset yelpchi # dữ liệu thật (tự ingest từ data/raw/yelpchi nếu cần)
+python scripts/run_pipeline.py --source interim --dataset yelpzip # dữ liệu thật (tự ingest từ data/raw/yelpzip nếu cần)
 python scripts/run_pipeline.py --skip-invariance --model lightgbm # chạy nhanh khi đang phát triển
 ```
 

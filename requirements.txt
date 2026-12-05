@@ -1,4 +1,4 @@
-# Lõi (GĐ1)
+﻿# LÃµi (GÄ1)
 numpy>=2.0.0
 pandas>=2.2.0
 scipy>=1.13.0
@@ -10,7 +10,7 @@ psutil>=5.9
 pytest>=8.0.0
 # Baseline B1 (TV5)
 lightgbm>=3.3.0
-# Các module sau (GĐ2+), cài khi cần
-mlxtend>=0.23          # FP-Growth/FP-Max (TV2, pipeline GĐ2)
+# CÃ¡c module sau (GÄ2+), cÃ i khi cáº§n
+mlxtend>=0.23          # FP-Growth/FP-Max (TV2, pipeline GÄ2)
 # datasketch>=1.6      # MinHash/LSH (TV3)
-# networkx>=3          # trực quan hóa nhóm (TV2)
+# networkx>=3          # trá»±c quan hÃ³a nhÃ³m (TV2)

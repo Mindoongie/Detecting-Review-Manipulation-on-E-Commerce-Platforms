@@ -49,6 +49,22 @@ class TestDataLoader(unittest.TestCase):
         self.assertListEqual(norm['label'].tolist(), [1, 0, 1])
         self.assertTrue(pd.api.types.is_datetime64_any_dtype(norm['timestamp']))
 
+    def test_normalize_yelpzip_sub_csv_aliases_and_labels(self):
+        raw = pd.DataFrame({
+            'unnamed: 0': [754, 755],
+            'user_id': ['5797', '5798'],
+            'prod_id': ['9', '9'],
+            'rating': [1.0, 5.0],
+            'label': [-1, 1],
+            'date': ['2015-01-06', '2015-01-05'],
+            'text': ['Bad', 'Good'],
+            'tag': ['fake', 'real'],
+        })
+        norm = _clean_and_cast_schema(_normalize_columns(raw))
+        self.assertListEqual(norm['review_id'].tolist(), ['yelpzip_0000754', 'yelpzip_0000755'])
+        self.assertListEqual(norm['product_id'].tolist(), ['9', '9'])
+        self.assertListEqual(norm['label'].tolist(), [1, 0])
+
 
 class TestTemporalSplit(unittest.TestCase):
     def test_strict_boundary_alignment_and_no_leakage(self):
@@ -110,7 +126,8 @@ class TestMetrics(unittest.TestCase):
         self.assertAlmostEqual(r3, 1.0)
 
         # K > N phải trả NaN thay vì âm thầm cắt K
-        metrics = compute_all_metrics(y_true, y_prob, k_values=[2, 10], tune_threshold=True)
+        with self.assertWarns(RuntimeWarning):
+            metrics = compute_all_metrics(y_true, y_prob, k_values=[2, 10], tune_threshold=True)
         self.assertAlmostEqual(metrics['precision@2'], 0.5)
         self.assertTrue(np.isnan(metrics['precision@10']))
         self.assertIn('best_threshold', metrics)
