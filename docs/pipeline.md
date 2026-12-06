@@ -59,7 +59,16 @@ pipeline sang hàm mới; mọi kiểm tra rò rỉ vẫn tự chạy.
 Có kiểm thử chứng minh bộ kiểm bắt được lỗi thật: một đặc trưng "tổng số review của user trên toàn dữ liệu"
 bị `check_future_invariance` báo lỗi, còn bản tính lũy kế thì qua (`tests/test_pipeline_stage2.py`).
 
-## Điểm cần nhóm chốt: giao thức thời điểm chấm của TV4
+## Giao thức thời điểm chấm của TV4 — cập nhật 06/12/2026
+
+TV4 đã bổ sung `--weekly`; cấu hình `stages.temporal.weekly: true` chuyển qua
+bridge tới Node. Nhóm và review cùng tuần được chấm tại cuối Chủ nhật, sử dụng
+bằng chứng đã có tới mốc đó. Burst giữ tín hiệu mạnh nhất trong bảy cửa sổ ngày
+đã hoàn thành của tuần. Chỉ dùng với `snapshot_freq: W`. Kiểm thử bridge kiểm
+tra nhóm cùng lô và bất biến khi thêm tuần tương lai. Báo cáo chạy thật:
+[`reports/hien_yelpzip_real.md`](../reports/hien_yelpzip_real.md).
+
+### Bối cảnh chế độ cũ (vẫn giữ khi không bật weekly)
 
 TV1/TV5 chấm **theo lô** (quyết định tại cuối kỳ `T_k`, được dùng dữ liệu `<= T_k`). Module TV4 chấm **từng review**
 tại đúng thời điểm `t` của nó, chỉ dùng lịch sử `< t` và nhóm có `mined_through < t`. Cả hai đều không rò rỉ, nhưng
@@ -67,8 +76,8 @@ với cách TV4, một nhóm chỉ có tác dụng với review **đăng sau** k
 đăng xong rồi mới bị phát hiện, nên `tmp_gtw/gd/getf` gần như luôn bằng 0 và chỉ phần burst có tín hiệu.
 `fpg_*` và `gcs_*` dùng giao thức theo lô nên chấm được chính lô vừa khai phá.
 
-Đề xuất: TV4 thêm chế độ chấm theo lô (thời điểm quyết định = `T_k`, nhóm `mined_through <= T_k`) như chính tài liệu
-`docs/hien_giai_doan_2.md` đã nêu. Bridge của TV1 không phải sửa gì khi TV4 đổi.
+Chế độ tuần mới khắc phục hạn chế trên; không so sánh hoặc ghép nhầm bảng xuất
+của hai giao thức khi đánh giá B3.
 
 ## Hiệu năng (mock 19k review, máy cá nhân)
 

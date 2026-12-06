@@ -34,6 +34,7 @@ stages:
     enabled: true
   temporal:                    # TV4 — node src/group-temporal.mjs
     enabled: true
+    weekly: true               # chấm cuối tuần, cho phép nhóm phát hiện trong cùng lô
     config: configs/temporal-stage2.json
 
 leakcheck:

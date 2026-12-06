@@ -137,3 +137,19 @@ def test_temporal_bridge(reviews, mined):
     assert len(f) == len(reviews) and f["review_id"].isin(reviews["review_id"]).all()
     assert all(c.startswith("tmp_") for c in f.columns if c != "review_id")
     check_feature_table(f, reviews, require_all=True)
+
+
+def test_temporal_bridge_weekly_same_batch_and_future_invariance(tmp_path):
+    from drm.stages.temporal_bridge import temporal_group_features
+    r = pd.DataFrame({
+        'review_id': ['o', 'a', 'b', 'future'], 'user_id': ['other', 'a', 'b', 'a'],
+        'product_id': ['p'] * 4, 'rating': [1, 5, 5, 1],
+        'timestamp': pd.to_datetime(['2024-01-01', '2024-01-02', '2024-01-03', '2024-01-08'])})
+    versions = [{'group_id': 'g', 'user_ids': ['a', 'b'], 'product_ids': ['p'], 'mined_through': '2024-01-07'}]
+    full = temporal_group_features(r, versions, workdir=tmp_path / 'full', weekly=True)
+    short = temporal_group_features(r.iloc[:3], versions, workdir=tmp_path / 'short', weekly=True)
+    # CSV inference may use int for an all-zero short prefix and float for the full table.
+    pd.testing.assert_frame_equal(full.iloc[:3].reset_index(drop=True), short, check_dtype=False)
+    assert short.set_index('review_id').loc['a', 'tmp_group_count'] == 1
+    assert short.set_index('review_id').loc['b', 'tmp_gd_max'] == 1
+    check_feature_table(full, r, require_all=True)
