@@ -13,7 +13,7 @@
 | Bộ trích xuất TF-IDF / n-gram (chỉ fit trên Train) cấp cho B1 | **Đã hoàn thành trên `yelpzip`** | `TfidfB1Extractor` (`ngram_range=(1, 2)`, `max_features=20,000`), chặn lỗi nếu fit trên `val`/`test`; xuất ma trận thưa `.npz` và bảng `b1_text_features.parquet` (`(67413, 26)`, 0 null). |
 | Kiểm thử chống rò rỉ & tài liệu bàn giao | **Đã hoàn thành** | Bộ unit test `pytest` đạt **7/7**; tài liệu cập nhật tại `docs/lanh_giai_doan_1.md`. |
 
-**Nguồn dữ liệu thật đã chạy:** `data/raw/yelpzip/yelpzip_sub.csv` -> chuẩn hóa qua `scripts/ingest_raw.py` thành `data/interim/yelpzip/reviews.parquet` (`67,413` review, `32,845` user, `200` nhà hàng, `2005-02-15` -> `2015-01-10`). Đầu ra chi tiết lưu tại `outputs/yelpzip_text_stage1/` (gitignored). Bộ mock `data/mock/reviews_text.jsonl` tiếp tục giữ làm fixture kiểm thử tự động.
+**Nguồn dữ liệu thật đã chạy:** `data/raw/yelpzip/yelpzip_sub.csv` -> chuẩn hóa qua `scripts/ingest_raw.py` thành `data/interim/yelpzip/reviews.parquet` (`67,413` review, `32,845` user, `200` nhà hàng, `2005-02-15` -> `2015-01-10`). Các bản nhẹ (bảng EDA, từ điển/extractor TF-IDF và `b1_text_features.parquet`) được lưu để nhóm dùng trực tiếp tại `reports/yelpzip_text_stage1/`; các file nặng (`dual_text_corpus.parquet` và `tfidf_*.npz`) giữ cục bộ trong `outputs/yelpzip_text_stage1/` (gitignored). Bộ mock `data/mock/reviews_text.jsonl` tiếp tục giữ làm fixture kiểm thử tự động.
 
 ---
 
@@ -118,5 +118,5 @@ python -m src.text_pipeline.cli \
 
 ## 6. Việc cần phối hợp tiếp sang Giai đoạn 2
 
-1. **Chi / TV5 & Thanh / TV1:** Ghép `outputs/yelpzip_text_stage1/tfidf/b1_text_features.parquet` (hoặc `tfidf_<split>.npz`) theo khóa `review_id` nếu cần đối chiếu thêm bộ đặc trưng văn bản mở rộng của TV3 (giữ phủ định + OOV/entropy TF-IDF) với B1 hiện có trong `src/features/b1_features.py`.
+1. **Chi / TV5 & Thanh / TV1:** Ghép `reports/yelpzip_text_stage1/tfidf/b1_text_features.parquet` (đã push sẵn, hoặc `tfidf_<split>.npz` nếu chạy full sparse) theo khóa `review_id` để đối chiếu/bổ sung cho B1 hiện có trong `src/features/b1_features.py`.
 2. **Lanh / TV3 (GĐ2):** Triển khai **MinHash + LSH** và **rescore chính xác** (Jaccard / TF-IDF Cosine) để tìm cặp/nhóm review gần trùng trên `text_clean` của `yelpzip`, cùng chỉ số **Group Content Similarity (GCS)** gắn vào nhóm ứng viên của TV2 (Cúc).

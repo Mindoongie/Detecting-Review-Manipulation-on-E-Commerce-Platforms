@@ -1,0 +1,33 @@
+{
+  "vocab_size": 20000,
+  "ngram_range": [
+    1,
+    2
+  ],
+  "sublinear_tf": true,
+  "use_stopwords": false,
+  "negation_terms_in_vocab_count": 433,
+  "sample_negation_terms": [
+    "a no",
+    "a not",
+    "absolutely no",
+    "again not",
+    "also not",
+    "although not",
+    "am never",
+    "am no",
+    "am not",
+    "and cannot",
+    "and never",
+    "and no",
+    "and not",
+    "and nothing",
+    "and without",
+    "are no",
+    "are not",
+    "at no",
+    "attentive without",
+    "barely"
+  ],
+  "svd_components": 0
+}

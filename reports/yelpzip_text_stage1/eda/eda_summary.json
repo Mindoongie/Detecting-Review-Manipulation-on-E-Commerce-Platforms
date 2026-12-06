@@ -1,0 +1,73 @@
+{
+  "train_review_count": 47249,
+  "train_distinct_users": 22284,
+  "train_distinct_products": 199,
+  "snapshot_cutoff": "2015-01-10T00:00:00Z",
+  "empty_clean_text_count": 2,
+  "empty_clean_text_rate": 4.232893817858579e-05,
+  "reviews_with_negation_count": 33167,
+  "reviews_with_negation_rate": 0.7019619462845774,
+  "length_raw_chars": {
+    "count": 47249,
+    "min": 1.0,
+    "p25": 266.0,
+    "median": 507.0,
+    "mean": 672.0587525661919,
+    "p75": 894.0,
+    "p95": 1811.0,
+    "max": 8346.0
+  },
+  "length_clean_words": {
+    "count": 47249,
+    "min": 0.0,
+    "p25": 49.0,
+    "median": 95.0,
+    "mean": 126.04436072721116,
+    "p75": 168.0,
+    "p95": 339.0,
+    "max": 1544.0
+  },
+  "sentence_count": {
+    "count": 47249,
+    "min": 1.0,
+    "p25": 4.0,
+    "median": 7.0,
+    "mean": 9.207496454951427,
+    "p75": 12.0,
+    "p95": 23.0,
+    "max": 136.0
+  },
+  "vocabulary": {
+    "total_tokens": 5955470,
+    "vocab_size": 49056,
+    "type_token_ratio": 0.008237133257324778,
+    "hapax_count": 20538,
+    "hapax_rate": 0.4186643835616438,
+    "negation_token_count": 97709,
+    "negation_token_rate": 0.01640659763209285
+  },
+  "raw_duplicates": {
+    "total_rows": 47249,
+    "non_empty_rows": 47249,
+    "unique_texts": 47207,
+    "excess_duplicate_count": 42,
+    "excess_duplicate_rate": 0.0008889077017503016,
+    "rows_in_duplicate_clusters": 82,
+    "in_duplicate_cluster_rate": 0.0017354864653220173,
+    "duplicate_clusters": 40,
+    "distinct_user_duplicate_clusters": 13,
+    "same_product_duplicate_clusters": 5
+  },
+  "clean_duplicates": {
+    "total_rows": 47249,
+    "non_empty_rows": 47247,
+    "unique_texts": 47157,
+    "excess_duplicate_count": 90,
+    "excess_duplicate_rate": 0.001904882849704743,
+    "rows_in_duplicate_clusters": 151,
+    "in_duplicate_cluster_rate": 0.0031959701145046248,
+    "duplicate_clusters": 61,
+    "distinct_user_duplicate_clusters": 35,
+    "same_product_duplicate_clusters": 9
+  }
+}
