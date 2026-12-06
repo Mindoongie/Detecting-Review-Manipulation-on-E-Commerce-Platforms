@@ -156,4 +156,27 @@ python scripts/run_baselines.py --config config/config_yelpzip.yaml  # dữ li�
 
 ## Raw data
 
+### Chạy phần Hiền trên YelpZip thật
+
+Đặt CSV tại `data/raw/yelpzip/yelpzip_sub.csv`. Trên Windows, môi trường riêng
+của dự án là `.venv`:
+
+Phiên bản thư viện đã dùng được lưu ở `requirements-hien-lock.txt`. Khi tạo
+lại môi trường: `python -m venv .venv`, rồi
+`.venv/Scripts/python.exe -m pip install -r requirements-hien-lock.txt`.
+
+```powershell
+.venv/Scripts/python.exe scripts/ingest_raw.py
+.venv/Scripts/python.exe scripts/run_hien_real.py
+```
+
+Đầu ra ở `outputs/hien_real/`: EDA Train, đặc trưng thời gian cá nhân và nhóm
+cho Train/Validation, phiên bản nhóm, kiểm tra bất biến tương lai và biểu đồ.
+Script không trích feature hay chấm Test. Nhóm dùng bản tham chiếu FP-Max
+của TV1 theo cấu hình TV2; các ngưỡng thời gian chưa được tinh chỉnh.
+Lệnh chạy thật dùng `--weekly` cho chỉ số nhóm và burst: chấm ở cuối tuần,
+khớp giao thức snapshot của nhóm. Bảng B1 cá nhân giữ lịch sử trước ngày
+review (đặc trưng bảo thủ, vẫn hợp lệ tại cuối tuần). CLI mặc định giữ chế độ
+trước ngày review để tương thích; pipeline chung đã bật `stages.temporal.weekly: true`.
+
 Xem [`docs/data.md`](docs/data.md). Đặt file vào `data/raw/yelpzip/` (hoặc chạy `python scripts/make_sub_from_zip.py`) rồi chạy `python scripts/ingest_raw.py`.

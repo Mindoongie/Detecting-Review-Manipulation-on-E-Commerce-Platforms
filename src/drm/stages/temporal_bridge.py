@@ -26,7 +26,7 @@ def node_available() -> bool:
 
 def temporal_group_features(reviews: pd.DataFrame, versions: list[dict], config: dict | None = None,
                             workdir: str | Path | None = None, keep_trace: bool = False,
-                            timeout: int = 3600) -> pd.DataFrame:
+                            timeout: int = 3600, weekly: bool = False) -> pd.DataFrame:
     if not node_available():
         raise RuntimeError("Không tìm thấy Node.js (>= 18) — cần cho module thời gian của TV4.")
     tmp = Path(workdir) if workdir else Path(tempfile.mkdtemp(prefix="tv4_"))
@@ -43,8 +43,13 @@ def temporal_group_features(reviews: pd.DataFrame, versions: list[dict], config:
     cfg_path = tmp / "config.json"
     cfg_path.write_text(json.dumps(config or {}), encoding="utf-8")
     cutoff = pd.to_datetime(reviews["timestamp"]).max().strftime("%Y-%m-%d")
+    if weekly:
+        last = pd.to_datetime(reviews["timestamp"]).max()
+        cutoff = last.to_period("W").end_time.strftime("%Y-%m-%d") + "T23:59:59.999Z"
     cmd = ["node", str(TV4_SCRIPT), "--input", str(tmp / "reviews.jsonl"), "--groups", str(tmp / "groups.jsonl"),
            "--config", str(cfg_path), "--cutoff", cutoff, "--out", str(tmp / "out")]
+    if weekly:
+        cmd.append("--weekly")
     p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=timeout)
     if p.returncode != 0:
         raise RuntimeError(f"Module TV4 lỗi (exit {p.returncode}): {p.stderr.strip()[:2000]}")

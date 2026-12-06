@@ -92,7 +92,10 @@ def _stage_fns(cfg: dict):
         return vs, group_features(r, vs, freq)
 
     def temporal(r, vs):
-        return temporal_group_features(r, vs, tcfg)
+        weekly = st["temporal"].get("weekly", False)
+        if weekly and freq != "W":
+            raise ValueError("TV4 weekly mode requires snapshot_freq=W")
+        return temporal_group_features(r, vs, tcfg, weekly=weekly)
 
     return pairs, groups, temporal
 

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { normalize, timestamp } from '../src/temporal.mjs';
-import { configuration, normalizeGroups, groupScores, burstScore, stage2 } from '../src/group-temporal.mjs';
+import { configuration, normalizeGroups, groupScores, burstScore, stage2, stage2Weekly } from '../src/group-temporal.mjs';
 
 const r = (id, user, day, rating = 5, product = 'p') => ({ review_id: id, user_id: user, product_id: product, timestamp: `2024-01-${day}`, rating });
 const g = (extra = {}) => ({ group_id: 'g', user_ids: ['a','b'], product_ids: ['p'], mined_through: '2024-01-03', ...extra });
@@ -16,6 +16,42 @@ test('group metrics match hand calculation; GETF uses latest member timestamp', 
   const score = groupScores(normalize(base.slice(0, 3)), normalizeGroups([g()])[0], { tau_days: 10, beta_days: 10 });
   close(score.gtw, 0.9); close(score.getf, 0.8); close(score.gd, 1);
   assert.equal(score.gd_missing, 0);
+});
+test('product index preserves reference group metrics with mixed products', () => {
+  const history = normalize([...base, r('qa', 'a', '01', 2, 'q'), r('qb', 'b', '02', 4, 'q')]);
+  const group = normalizeGroups([g({ product_ids: ['p', 'q'] })])[0];
+  const index = new Map();
+  for (const row of history) {
+    if (!index.has(row.product_id)) index.set(row.product_id, []);
+    index.get(row.product_id).push(row);
+  }
+  assert.deepEqual(groupScores(history, group, {}, index), groupScores(history, group));
+});
+test('weekly decisions attach same-week discovered groups without needing repeated reviews', () => {
+  const reviews = [r('o','other','01',1), r('a','a','02'), r('b','b','03')];
+  const result = stage2Weekly(reviews, [g({ mined_through: '2024-01-07' })], '2024-01-07T23:59:59.999Z');
+  assert.equal(result.reviewFeatures.find(r => r.review_id === 'a').group_count, 1);
+  assert.equal(result.reviewFeatures.find(r => r.review_id === 'b').gd_max, 1);
+  assert.equal(result.reviewFeatures.find(r => r.review_id === 'o').no_group_evidence, 1);
+  assert.ok(result.reviewFeatures.every(r => r.decision_time === '2024-01-07T23:59:59.999Z'));
+});
+test('weekly results ignore later weeks, future group versions, labels and input order', () => {
+  const reviews = [r('o','other','01',1), r('a','a','02'), r('b','b','03')];
+  const groups = [g({ mined_through: '2024-01-07' })];
+  const before = stage2Weekly(reviews, groups, '2024-01-07T23:59:59.999Z');
+  const after = stage2Weekly([...reviews.map(r => ({ ...r, label: 1 })), r('future','a','08',1)].reverse(),
+    [...groups, g({ mined_through: '2024-01-14', product_ids: [] })], '2024-01-14T23:59:59.999Z');
+  const strip = ({ snapshot_cutoff, ...r }) => r;
+  assert.deepEqual(before.reviewFeatures.map(strip), after.reviewFeatures.filter(r => r.decision_time === '2024-01-07T23:59:59.999Z').map(strip));
+  assert.equal(after.reviewFeatures.find(r => r.review_id === 'future').group_count, 0);
+  assert.throws(() => stage2Weekly(reviews, groups, '2024-01-08'), /Weekly cutoff/);
+});
+test('weekly burst retains early-week spike using only completed daily windows', () => {
+  const reviews = [r('o','other','01'), r('a','a','09'), r('b','b','09'), r('c','c','09')];
+  const result = stage2Weekly(reviews, [], '2024-01-14T23:59:59.999Z');
+  assert.equal(result.reviewFeatures.find(r => r.review_id === 'a').burst_flag, 1);
+  assert.equal(result.reviewFeatures.find(r => r.review_id === 'a').burst_recent_count, 3);
+  assert.equal(result.reviewFeatures.find(r => r.review_id === 'o').burst_flag, 0);
 });
 test('no outsider, empty support, singleton evidence and expired windows', () => {
   const candidate = normalizeGroups([g()])[0];

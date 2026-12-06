@@ -1,5 +1,24 @@
 # Hiền / TV4 — Giai đoạn 2
 
+## Cập nhật khi chạy dữ liệu thật
+
+CLI bổ sung `--weekly`: chấm mỗi lô tại Chủ nhật 23:59:59.999 UTC, đọc review
+và phiên bản nhóm không muộn hơn mốc chấm. `--cutoff` phải đúng cuối tuần.
+Chế độ cũ vẫn là mặc định để giữ tương thích, nhưng trên YelpZip chạy thật
+không gán được nhóm cho review do yêu cầu review xuất hiện sau lúc khai phá
+trên cùng sản phẩm. Script `scripts/run_hien_real.py` dùng `--weekly`.
+
+Trong chế độ tuần, burst được tính tại cuối từng ngày của tuần và giữ cửa sổ
+có cờ burst mạnh nhất (ưu tiên cờ, rồi excess, rồi số đếm) cho sản phẩm trong
+lô. Tất cả bảy cửa sổ đều đã quan sát ở thời điểm chấm cuối tuần. Các review
+cùng sản phẩm trong tuần nhận chung tín hiệu burst; số review gắn cờ không
+phải số đợt burst độc lập. GTW/GD/GETF giữ nguyên công thức. Kiểm tra tương lai
+phải cắt tại ranh giới tuần hoàn chỉnh, không cắt giữa lô rồi đòi feature bằng nhau.
+
+Các mục mô tả lịch sử `< t` bên dưới áp dụng cho chế độ CLI cũ, không phải
+chế độ tuần mới. Bảng kết quả chạy thật và giới hạn được ghi trong
+`reports/hien_yelpzip_real.md`.
+
 ## Phần đã triển khai
 
 - Burst theo cửa sổ trượt quá khứ, xuất feature cho từng review.
