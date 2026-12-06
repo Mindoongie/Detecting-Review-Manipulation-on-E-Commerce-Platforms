@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import datetime
 import html
 import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
+import numpy as np
 import pandas as pd
 
 NEGATION_WORDS: frozenset[str] = frozenset(
@@ -35,6 +37,12 @@ _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _URL_RE = re.compile(r"(?:https?://\S+|www\.\S+)", re.IGNORECASE)
 _SENTENCE_SPLIT_RE = re.compile(r"[.!?]+")
 _MULTI_SPACE_RE = re.compile(r"\s+")
+_NON_ALNUM_RE = re.compile(r"[^a-zA-Z0-9\s]")
+_NON_ALPHA_RE = re.compile(r"[^a-zA-Z\s]")
+_NOT_ALPHA_ASCII_RE = re.compile(r"[^A-Za-z]+")
+_NOT_UPPER_ASCII_RE = re.compile(r"[^A-Z]+")
+_NOT_DIGIT_ASCII_RE = re.compile(r"[^0-9]+")
+_APOSTROPHE_TRANS = str.maketrans("’‘`", "'''")
 
 _SPECIAL_CONTRACTIONS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bwon't\b", re.IGNORECASE), "will not"),
@@ -78,9 +86,15 @@ class PreprocessConfig:
 
 
 def parse_utc_timestamp(value: object) -> pd.Timestamp:
-    """Parse date-only (UTC midnight) or timezone-aware ISO datetime into UTC Timestamp."""
+    """Parse date-only (UTC midnight), timezone-aware ISO string, or Parquet datetime into UTC Timestamp."""
+    if isinstance(value, (pd.Timestamp, datetime.datetime, np.datetime64)):
+        ts = pd.Timestamp(value)
+        if pd.isna(ts):
+            raise ValueError("timestamp cannot be NaT")
+        return ts.tz_localize("UTC") if ts.tzinfo is None else ts.tz_convert("UTC")
+
     if not isinstance(value, str):
-        raise ValueError(f"timestamp must be an ISO string, got {type(value).__name__}")
+        raise ValueError(f"timestamp must be an ISO string or datetime, got {type(value).__name__}")
     raw = value.strip()
     match = _TIMESTAMP_RE.match(raw)
     if not match:
@@ -159,8 +173,18 @@ def load_reviews(
         dup_id = clean_df.loc[dup_mask, "review_id"].iloc[0]
         raise ValueError(f"Duplicate review_id detected: {dup_id!r}")
 
-    parsed_times = [parse_utc_timestamp(v) for v in raw_df["timestamp"].tolist()]
-    clean_df["timestamp_utc"] = pd.Series(parsed_times, index=raw_df.index)
+    if pd.api.types.is_datetime64_any_dtype(raw_df["timestamp"]):
+        ts_series = pd.to_datetime(raw_df["timestamp"], errors="coerce")
+        if ts_series.isna().any():
+            raise ValueError("Invalid NaT value in timestamp column")
+        clean_df["timestamp_utc"] = (
+            ts_series.dt.tz_localize("UTC")
+            if ts_series.dt.tz is None
+            else ts_series.dt.tz_convert("UTC")
+        )
+    else:
+        parsed_times = [parse_utc_timestamp(v) for v in raw_df["timestamp"].tolist()]
+        clean_df["timestamp_utc"] = pd.Series(parsed_times, index=raw_df.index)
     clean_df["decision_time"] = clean_df["timestamp_utc"].dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
     # Preserve raw text faithfully; coerce null/NaN to "" rather than dropping rows.
@@ -213,15 +237,15 @@ def assign_temporal_splits(
     else:
         val_ts = None
 
-    splits: list[str] = []
-    for ts in out["timestamp_utc"]:
-        if ts <= train_ts:
-            splits.append("train")
-        elif val_ts is None or ts <= val_ts:
-            splits.append("val")
-        else:
-            splits.append("test")
-    out["split"] = splits
+    ts_series = out["timestamp_utc"]
+    if val_ts is None:
+        out["split"] = np.where(ts_series <= train_ts, "train", "val")
+    else:
+        out["split"] = np.where(
+            ts_series <= train_ts,
+            "train",
+            np.where(ts_series <= val_ts, "val", "test"),
+        )
     return out
 
 
@@ -232,15 +256,16 @@ def clean_text(text: str, config: PreprocessConfig | None = None) -> str:
     if not s:
         return ""
 
-    if cfg.remove_html:
+    if cfg.remove_html and ("<" in s or "&" in s):
         s = html.unescape(s)
-        s = _HTML_TAG_RE.sub(" ", s)
-    if cfg.remove_urls:
+        if "<" in s:
+            s = _HTML_TAG_RE.sub(" ", s)
+    if cfg.remove_urls and ("http" in s.lower() or "www." in s.lower()):
         s = _URL_RE.sub(" ", s)
 
-    s = s.replace("’", "'").replace("‘", "'").replace("`", "'")
+    s = s.translate(_APOSTROPHE_TRANS)
 
-    if cfg.expand_contractions:
+    if cfg.expand_contractions and "'" in s:
         for pattern, repl in _SPECIAL_CONTRACTIONS:
             s = pattern.sub(repl, s)
 
@@ -248,8 +273,8 @@ def clean_text(text: str, config: PreprocessConfig | None = None) -> str:
         s = s.lower()
 
     if cfg.strip_punctuation:
-        keep_pattern = r"[^a-zA-Z0-9\s]" if cfg.keep_digits else r"[^a-zA-Z\s]"
-        s = re.sub(keep_pattern, " ", s)
+        keep_re = _NON_ALNUM_RE if cfg.keep_digits else _NON_ALPHA_RE
+        s = keep_re.sub(" ", s)
 
     s = _MULTI_SPACE_RE.sub(" ", s).strip()
     return s
@@ -268,9 +293,14 @@ def extract_surface_features(df: pd.DataFrame) -> pd.DataFrame:
             sum(len(tok) for tok in clean_tokens) / word_count if word_count > 0 else 0.0
         )
 
-        alpha_chars = sum(1 for ch in raw if ch.isalpha())
-        upper_chars = sum(1 for ch in raw if ch.isupper())
-        digit_chars = sum(1 for ch in raw if ch.isdigit())
+        if raw.isascii():
+            alpha_chars = char_len - len(_NOT_ALPHA_ASCII_RE.sub("", raw))
+            upper_chars = char_len - len(_NOT_UPPER_ASCII_RE.sub("", raw))
+            digit_chars = char_len - len(_NOT_DIGIT_ASCII_RE.sub("", raw))
+        else:
+            alpha_chars = sum(1 for ch in raw if ch.isalpha())
+            upper_chars = sum(1 for ch in raw if ch.isupper())
+            digit_chars = sum(1 for ch in raw if ch.isdigit())
 
         if raw.strip():
             # Count explicit punctuation boundaries; fall back to 1 sentence for unpunctuated text.

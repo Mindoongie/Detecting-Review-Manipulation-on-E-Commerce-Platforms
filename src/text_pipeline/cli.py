@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
+import time
 from pathlib import Path
 from typing import Sequence
 
@@ -36,8 +38,11 @@ def run_stage1_pipeline(
     eda_cfg = EdaConfig.from_dict(raw_cfg.get("eda"))
     tfidf_cfg = TfidfConfig.from_dict(raw_cfg.get("tfidf"))
 
+    t0 = time.time()
+    print("[stage1] Loading and validating reviews...", file=sys.stderr, flush=True)
     df = load_reviews(input_path, snapshot_cutoff=snapshot_cutoff)
     df = assign_temporal_splits(df, train_cutoff=train_cutoff, val_cutoff=val_cutoff)
+    print(f"[stage1] Building dual-text corpus ({len(df)} rows)...", file=sys.stderr, flush=True)
     corpus_df = build_dual_text_corpus(df, config=prep_cfg)
 
     out_path = Path(out_dir)
@@ -68,10 +73,12 @@ def run_stage1_pipeline(
     )
 
     # 2. Run EDA strictly on Train split.
+    print("[stage1] Running Train-only text EDA...", file=sys.stderr, flush=True)
     eda_result = run_text_eda(corpus_df, config=eda_cfg, split_col="split", train_split="train")
     save_eda_outputs(eda_result, out_path / "eda")
 
     # 3. Fit TF-IDF/n-gram strictly on Train, then transform all observed splits.
+    print("[stage1] Fitting TF-IDF/n-gram on Train and transforming splits...", file=sys.stderr, flush=True)
     train_df = corpus_df[corpus_df["split"] == "train"].copy()
     extractor = TfidfB1Extractor(config=tfidf_cfg)
     extractor.fit(train_df, split_col="split")
@@ -84,6 +91,7 @@ def run_stage1_pipeline(
         out_dir=out_path / "tfidf",
         fmt=output_format,
     )
+    print(f"[stage1] Done in {time.time() - t0:.2f}s", file=sys.stderr, flush=True)
 
     return {
         "observed_reviews": int(len(corpus_df)),
