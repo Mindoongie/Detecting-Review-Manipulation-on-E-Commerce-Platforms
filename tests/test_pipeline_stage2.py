@@ -96,7 +96,7 @@ def test_group_versions_evidence(data):
 
 # ---------------------------------------------------------------- các stage tham chiếu
 def test_pairs_causal(reviews, cutoffs):
-    from drm.stages.pairs import PAIR_COLUMNS, pair_features
+    from rmd.tv2.pairs import PAIR_COLUMNS, pair_features
     f = pair_features(reviews, "W")
     assert list(f.columns) == ["review_id"] + PAIR_COLUMNS and len(f) == len(reviews)
     check_feature_table(f, reviews, require_all=True)

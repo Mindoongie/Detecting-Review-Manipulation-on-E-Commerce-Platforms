@@ -20,15 +20,19 @@ split:                         # giao thức của TV5 (src/temporal_split.py)
   align_boundary: true
 
 stages:
-  pairs:                       # B2 — bản tham chiếu src/drm/stages/pairs.py (TV2 thay khi bàn giao)
+  pairs:                       # B2 — đồng đánh giá theo cặp của TV2 (src/rmd/tv2/pairs.py)
     enabled: true
-  groups:                      # B3 — giao dịch TV2 + FP-Max (src/drm/stages/groups.py)
+  groups:                      # B3 — giao dịch TV2 + tập đóng LCM của TV2 (docs/tv2_group_mining.md)
     enabled: true
     mining_freq: W
     min_size: 2
-    max_len: 15
+    max_len: 50                # chặn trên kích thước nhóm; trên YelpZip nhóm lớn nhất 29 user
     max_groups: 500
     min_history_days: 60
+    itemsets: closed           # closed | maximal (= FP-Max không cắt max_len)
+    time_budget_s: 120         # giới hạn mỗi mốc khai phá; vượt thì dừng với MiningBudgetExceeded
+    max_rss_mb: 4096
+    max_itemsets: 200000
     tx_config: configs/default.yaml   # lấy mục `mining` (định nghĩa giao dịch của TV2)
   group_features:              # fpg_ + gcs_ (GCS tham chiếu, dùng clean_text của TV3)
     enabled: true

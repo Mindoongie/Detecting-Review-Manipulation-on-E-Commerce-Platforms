@@ -23,7 +23,10 @@ from text_pipeline.preprocess import clean_text
 
 from ..snapshot import make_cutoffs
 
-FPG_COLUMNS = ["fpg_has_group", "fpg_group_count", "fpg_max_size", "fpg_max_support", "fpg_max_n_products"]
+# Gộp nhóm về cấp review (TV2): count + max + mean của Group Size, Group Support, số sản phẩm của nhóm.
+FPG_COLUMNS = ["fpg_has_group", "fpg_group_count",
+               "fpg_max_size", "fpg_mean_size", "fpg_max_support", "fpg_mean_support",
+               "fpg_max_n_products", "fpg_mean_n_products"]
 GCS_COLUMNS = ["gcs_max_group_sim", "gcs_mean_group_sim", "gcs_max_sim_to_members", "gcs_n_member_reviews"]
 
 
@@ -99,8 +102,10 @@ def group_features(reviews: pd.DataFrame, versions: list[dict], freq: str = "W")
         others = sorted({j for _, _, v in assigned for w in v["user_ids"] if w != u
                          for j in up_rows.get((w, p), []) if ts[j] <= decision[i] and j != i})
         max_to = float((X[others] @ X[i].T).max()) if others else 0.0
-        out.loc[i, FPG_COLUMNS] = [1, len(assigned), max(len(v["user_ids"]) for *_, v in assigned),
-                                   max(v["support"] for *_, v in assigned),
-                                   max(len(v["product_ids"]) for *_, v in assigned)]
+        size = [len(v["user_ids"]) for *_, v in assigned]
+        sup = [v["support"] for *_, v in assigned]
+        npr = [len(v["product_ids"]) for *_, v in assigned]
+        out.loc[i, FPG_COLUMNS] = [1, len(assigned), max(size), float(np.mean(size)), max(sup), float(np.mean(sup)),
+                                   max(npr), float(np.mean(npr))]
         out.loc[i, GCS_COLUMNS] = [max(sims), float(np.mean(sims)), max_to, len(others)]
     return out

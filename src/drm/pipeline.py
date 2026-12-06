@@ -73,15 +73,16 @@ def _stage_fns(cfg: dict):
     """Trả về các hàm stage: f(reviews_không_nhãn) -> DataFrame[review_id, ...]."""
     from .stages.group_features import group_features
     from .stages.groups import MiningConfig, mine_group_versions
-    from .stages.pairs import pair_features
+    from rmd.tv2.pairs import pair_features
     from .stages.temporal_bridge import temporal_group_features
 
     freq = cfg["snapshot_freq"]
     st = cfg["stages"]
     g = st["groups"]
     tx = yaml.safe_load(open(resolve(g["tx_config"]), encoding="utf-8"))["mining"]
+    opt = {k: g[k] for k in ("itemsets", "time_budget_s", "max_rss_mb", "max_itemsets") if k in g}
     mcfg = MiningConfig(mining_freq=g.get("mining_freq", freq), min_size=g["min_size"], max_len=g["max_len"],
-                        max_groups=g["max_groups"], min_history_days=g["min_history_days"], tx=tx)
+                        max_groups=g["max_groups"], min_history_days=g["min_history_days"], tx=tx, **opt)
     tcfg = json.loads(resolve(st["temporal"]["config"]).read_text(encoding="utf-8-sig"))
 
     def pairs(r):

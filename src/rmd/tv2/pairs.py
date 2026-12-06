@@ -1,14 +1,23 @@
-"""B2 — đặc trưng đồng đánh giá theo cặp (bản THAM CHIẾU do TV1 viết để pipeline chạy thông suốt).
+"""TV2 · GĐ2 — B2: đặc trưng đồng đánh giá theo cặp, tính trong snapshot (chỉ dùng review đã quan sát <= cutoff).
 
-TV2 sở hữu phần này ở GĐ2. Khi TV2 bàn giao module chính thức, chỉ cần giữ nguyên hợp đồng:
-    pair_features(reviews, freq) -> DataFrame[review_id, pair_*]
-và đăng ký trong configs/pipeline.yaml (stages.pairs.impl).
+Hợp đồng (pipeline gọi trực tiếp, drm/pipeline.py):  pair_features(reviews, freq) -> DataFrame[review_id, pair_*]
 
-Định nghĩa (tại snapshot của review r = (u, p), chỉ dùng review đã quan sát <= cutoff):
-    co-reviewer v  : user khác u đã review p
+Tại snapshot của review r = (u, p):
+    co-reviewer v  : user khác u đã review p (đã quan sát)
     common(u, v)   : số sản phẩm cả u và v cùng review (gồm cả p)
-    jaccard(u, v)  : common / |P(u) ∪ P(v)|
-Đặc trưng: số co-reviewer, max common khác p, max/mean-top5 Jaccard, số co-reviewer chung >= 2 / >= 3 sản phẩm.
+    jaccard(u, v)  : common / |P(u) ∪ P(v)|, CHỈ tính khi common >= 2, ngược lại = 0
+
+Vì sao Jaccard chỉ tính khi common >= 2: cặp chỉ chung đúng sản phẩm p không phải bằng chứng đồng đánh giá.
+Nếu tính cả cặp này, hai user mới chỉ có 1 review trên cùng sản phẩm có Jaccard = 1/1 = 1. Trên YelpZip
+67% user có bậc 1, nên bản tham chiếu cũ cho trung vị pair_max_jaccard = 0.67 và p75 = 1.0, tức là
+đặc trưng đo "sản phẩm có user mới khác" chứ không đo đồng đánh giá (docs/tv2_group_mining.md).
+
+Đặc trưng:
+    pair_n_coreviewers      số co-reviewer
+    pair_max_common_other   max số sản phẩm chung KHÁC p
+    pair_max_jaccard        max Jaccard (common >= 2)
+    pair_mean_top5_jaccard  trung bình 5 Jaccard lớn nhất (thiếu thì tính là 0)
+    pair_n_common_ge2/ge3   số co-reviewer chung >= 2 / >= 3 sản phẩm
 """
 from __future__ import annotations
 
@@ -16,7 +25,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from ..snapshot import build_snapshots
+from drm.snapshot import build_snapshots
 
 PAIR_COLUMNS = ["pair_n_coreviewers", "pair_max_common_other", "pair_max_jaccard",
                 "pair_mean_top5_jaccard", "pair_n_common_ge2", "pair_n_common_ge3"]
@@ -51,7 +60,7 @@ def pair_features(reviews: pd.DataFrame, freq: str = "W") -> pd.DataFrame:
             if len(co) == 0:
                 continue
             common = C[row_of[u], co].toarray().ravel()
-            jac = common / np.maximum(deg[u] + deg[co] - common, 1.0)
+            jac = np.where(common >= 2, common / np.maximum(deg[u] + deg[co] - common, 1.0), 0.0)
             top = np.sort(jac)[-5:]
             out[i] = (len(co), common.max() - 1, jac.max(), top.mean(),
                       (common >= 2).sum(), (common >= 3).sum())

@@ -24,8 +24,8 @@ Tập **Test không bị chấm** trong pipeline này (chỉ mở ở GĐ4).
 |---|---|---|
 | 1. Nạp + kiểm schema | `drm.pipeline.load_reviews` → `drm.raw_loaders`, `drm.schema` | TV1 |
 | 2. Chia Train/Val/Test theo thời gian | `src/temporal_split.py` (`verify_no_leakage`) | TV5 |
-| 3a. B2: đồng đánh giá theo cặp `pair_*` | `drm/stages/pairs.py` — **bản tham chiếu** | TV2 thay bằng bản chính thức |
-| 3b. B3: giao dịch → FP-Max → phiên bản nhóm | `rmd/tv2/transactions.py` (TV2) + `drm/stages/groups.py` — **bản tham chiếu** | TV2 |
+| 3a. B2: đồng đánh giá theo cặp `pair_*` | `rmd/tv2/pairs.py` — **bản chính thức** | TV2 |
+| 3b. B3: giao dịch → tập đóng LCM → phiên bản nhóm | `rmd/tv2/transactions.py` + `rmd/tv2/mining.py` (TV2), phiên bản nhóm ở `drm/stages/groups.py` (TV1) — **bản chính thức**, xem `docs/tv2_group_mining.md` | TV2 |
 | 3c. B3: thành viên nhóm `fpg_*`, tương đồng nội dung `gcs_*` | `drm/stages/group_features.py`, làm sạch text bằng `text_pipeline.preprocess.clean_text` (TV3) — GCS **bản tham chiếu** | TV3 thay bằng MinHash/LSH + GCS |
 | 3d. B3: burst, GTW, GD, GETF `tmp_*` | `src/group-temporal.mjs` gọi qua `drm/stages/temporal_bridge.py` (không sửa code TV4) | TV4 |
 | 4. Kiểm rò rỉ tự động | `drm/leakcheck.py` | TV1 |
