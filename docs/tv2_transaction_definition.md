@@ -43,9 +43,9 @@ Hàm `run_degree_eda(df, low_threshold=3)` trả về các kết quả sau.
 
 **Lý do:**
 
-1. Trên dữ liệu Yelp, user ít hoạt động thường chiếm phần lớn số user và là nơi tập trung review bị lọc. Nếu loại họ khỏi tập đánh giá, ta sẽ bỏ đúng phần khó nhất và làm điểm số đẹp ảo. Chỉ số `low_activity` dùng để định lượng điều này trên YelpChi.
+1. Trên dữ liệu Yelp, user ít hoạt động thường chiếm phần lớn số user và là nơi tập trung review bị lọc. Nếu loại họ khỏi tập đánh giá, ta sẽ bỏ đúng phần khó nhất và làm điểm số đẹp ảo. Chỉ số `low_activity` dùng để định lượng điều này. Trên YelpZip, nhóm này gồm 82.80% số user và viết 48.17% số review.
 2. Ngưỡng khai phá không làm mất thông tin. Một nhóm có support ≥ `s` thì mọi thành viên phải xuất hiện trong ≥ `s` giao dịch nhiều-user. Vì vậy loại các user không đạt điều kiện này không làm mất tập phổ biến nào có ≥ 2 user, và cũng không làm thay đổi support của các tập còn lại.
-3. Với `min_support = 3`, quy tắc này trùng với ngưỡng "≥ 3 review" trong kế hoạch, nhưng chính xác hơn vì tính theo giao dịch chứ không theo số review.
+3. Với `min_support = 3`, quy tắc này trùng với ngưỡng "≥ 3 review" trong kế hoạch, nhưng chính xác hơn vì tính theo giao dịch chứ không theo số review. Kiểm tra trên YelpZip: với `transaction_mode: product` có đúng 5,648 user đủ điều kiện, bằng 32,845 − 27,197 user có ≥ 3 review. Với cửa sổ 28 ngày, con số này giảm còn 4,880, vì hai review của một user rơi vào cùng một giao dịch chỉ được tính một lần.
 
 ## 3. Giao dịch = (sản phẩm × cửa sổ 28 ngày)
 
@@ -85,10 +85,12 @@ Phương án đối chứng `hot_strategy: drop` bỏ ngay giao dịch vượt t
 - Một sản phẩm có `n` reviewer sinh ra `n(n−1)/2` cặp. Chỉ một sản phẩm có 1.000 reviewer đã sinh khoảng 500 nghìn cặp.
 - Chia nhỏ theo thời gian giữ lại được tín hiệu "cùng đăng trong vài ngày", vốn chính là tín hiệu cấu kết. Bỏ hẳn sản phẩm hot sẽ để lọt các nhóm nhắm vào sản phẩm nổi tiếng.
 
-**Cách hiệu chỉnh trần trên YelpChi:** chạy `build_transactions` với nhiều mức trần (∞, 500, 200, 100) và chọn trần nhỏ nhất thỏa cả hai điều kiện:
+**Cách hiệu chỉnh trần:** chạy `scripts/tv2_stage1_report.py`, script này quét các mức trần (∞, 500, 200, 100). Chọn trần **lớn nhất** thỏa cả hai điều kiện:
 
 - `reviews_dropped_hot` gần bằng 0.
 - `pairs_after_hot` đủ nhỏ để chạy trong giới hạn RAM và thời gian.
+
+Chọn trần lớn nhất vì mỗi lần chia cửa sổ có thể cắt đôi một đợt cấu kết thật. Kết quả trên YelpZip: xem mục "Số liệu thật".
 
 ## Tham số chuyển sang GĐ2
 
@@ -97,7 +99,7 @@ Phương án đối chứng `hot_strategy: drop` bỏ ngay giao dịch vượt t
 | `transaction_mode` | `product_window` | Đối chứng: `product` |
 | `window_days` | 28 | Thử thêm 14 |
 | `min_support` | 3 | Tuyệt đối (số giao dịch). `mlxtend` nhận dạng tỷ lệ, nên phải truyền `min_support / số giao dịch` |
-| `max_tx_size` | 200 | Hiệu chỉnh lại trên YelpChi |
+| `max_tx_size` | 200 | Không chạm giao dịch nào trên YelpZip (max 144). Kiểm tra lại trên YelpNYC |
 | `hot_strategy` | `subwindow` | Đối chứng: `drop` |
 
 Đầu ra của `build_transactions()` dùng trực tiếp cho GĐ2:
@@ -106,9 +108,23 @@ Phương án đối chứng `hot_strategy: drop` bỏ ngay giao dịch vượt t
 - `transactions` (`tx_id`, `product_id`, `window_start`, `window_end`, `size`): dùng để tra ra sản phẩm và thời gian của mỗi nhóm.
 - `review_tx` (`review_id`, `tx_id`): dùng để gộp đặc trưng nhóm về cấp review.
 
-## Số liệu thật (điền khi có YelpChi)
+## Số liệu thật (YelpZip sub)
 
-- [ ] Tỷ lệ user có ít hơn 3 review, và tỷ lệ review cùng tỷ lệ review bị lọc của nhóm này: …
-- [ ] So sánh kích thước giao dịch theo `product` và theo `product × 28 ngày` (p99, max, `pairs_raw`): …
-- [ ] Trần `max_tx_size` đã chọn và `reviews_dropped_hot` tương ứng: …
-- [ ] Cận trên Coverage theo cấu hình chốt: …
+Dataset đang dùng là YelpZip sub (YelpChi chưa có, xem `docs/data.md`): 67,413 review, 32,845 user, 200 sản phẩm.
+Bảng đầy đủ: [`reports/tv2_stage1_yelpzip.md`](../reports/tv2_stage1_yelpzip.md), tạo lại bằng:
+
+```bash
+python scripts/tv2_stage1_report.py            # đọc data/interim/yelpzip/reviews.parquet (có nhãn)
+```
+
+Số liệu tính trên toàn bộ dữ liệu. Mọi snapshot là tập con theo thời gian, nên kích thước giao dịch và số cặp ở đây là cận trên cho mọi mốc cắt.
+
+- [x] **User ít hoạt động.** 27,197 / 32,845 user (**82.80%**) có ít hơn 3 review và viết **48.17%** số review. Riêng user bậc 1 đã chiếm 66.73% số user và 32.51% số review. Tỷ lệ bị lọc của nhóm này là **24.66%**, trong khi nhóm còn lại chỉ **6.58%**. Nhóm này chiếm **77.69%** tổng số review bị lọc. Tỷ lệ bị lọc giảm đều theo bậc user: bậc 1 là 28.04%, bậc 2 là 17.63%, bậc 3–4 là 12.66%, bậc 5–9 là 7.32%, bậc 10–19 là 2.01%, bậc 20–49 là 0.56%, và bậc ≥ 50 là 0%. Nếu loại nhóm này khỏi tập đánh giá thì mất gần một nửa số review và hơn 3/4 số review bị lọc, tức là bỏ đúng phần khó nhất. Vì vậy quy tắc ở mục 2 được **chốt**. Các số liệu theo nhãn ở đây chỉ dùng để mô tả, không dùng để chọn tham số.
+- [x] **Kích thước giao dịch.** Với `product`: 200 giao dịch, p99 / max = 1,861 / 2,109 user, **19.05 triệu cặp**. Riêng một sản phẩm (3876) đã sinh 2.2 triệu cặp. Với `product × 28 ngày`: 14,367 giao dịch, p99 / max = 22 / 144, **335 nghìn cặp**, tức ít hơn khoảng 57 lần. Với `product × 14 ngày`: p99 / max = 14 / 107, 173 nghìn cặp.
+- [x] **Trần `max_tx_size`.** Giữ **200**. Với `product × 28 ngày`, giao dịch lớn nhất có 144 user, nên trần 200 không chạm giao dịch nào và `reviews_dropped_hot = 0`. Hạ xuống 100 thì phải chia 3 giao dịch mà chỉ giảm 3% số cặp. Tài nguyên không phải giới hạn ở đây (335 nghìn cặp, mỗi lần dựng giao dịch mất vài giây), nên không cần cắt thêm cửa sổ nào. Trần vẫn được giữ làm chốt an toàn khi chạy các lát cắt lớn hơn (YelpNYC ở GĐ3), và phải kiểm tra lại khi đó. Với `subwindow`, mọi mức trần đều bỏ 0 review. Ngược lại, `drop` với `product` và trần 200 bỏ 57,685 review (85.6%), đúng như lo ngại ở mục 4.
+- [x] **Cận trên Coverage.** Với cấu hình chốt (`product × 28 ngày`, `min_support = 3`, trần 200): **43.01%** số review và 4,880 user (14.86%) đủ điều kiện khai phá. Phương án `product` đạt 51.83% (đây chính là toàn bộ user có từ 3 review trở lên) nhưng phải trả giá 19 triệu cặp. Cửa sổ 14 ngày giảm cận trên xuống còn 30.64%. Vì vậy giữ **28 ngày**, còn 14 ngày chỉ để đối chứng.
+- [x] **Cận trên Coverage trên review bị lọc** (chỉ để mô tả). Cấu hình chốt chỉ chạm tới tối đa **18.52%** số review bị lọc, trong khi con số này trên review hợp lệ là 47.43%. Phương án `product` không giới hạn đạt 22.31%. Như vậy cửa sổ 28 ngày mất 3.8 điểm phần trăm, đổi lại số cặp giảm 57 lần. Cửa sổ 14 ngày chỉ đạt 13.20%. Nguyên nhân là phần lớn review bị lọc đến từ user chỉ có 1–2 review, nên không thể đạt `min_support = 3`. Đây là giới hạn của bản thân hướng khai phá nhóm, không phải của định nghĩa giao dịch.
+
+> Hệ quả cho TV5/TV4: khoảng 57% review, và hơn 80% review bị lọc, sẽ có cờ "không có bằng chứng nhóm" ngay từ cận trên. Phần lớn tín hiệu cho các review này phải đến từ B1, tức đặc trưng nội dung và hành vi cá nhân. Mức cải thiện của B2/B3 so với B1 vì thế cần được báo cáo **tách riêng** trên phần có bằng chứng nhóm và phần không có (xem GĐ3, phân tích ít/nhiều lịch sử). Nếu chỉ báo cáo chung, mức cải thiện sẽ bị pha loãng.
+>
+> `origin` để `null` trong config. Cửa sổ bắt đầu từ ngày của review sớm nhất. Review này có mặt ở mọi snapshot, nên các cửa sổ không bị dịch giữa các mốc cắt. Chỉ cần ghi cứng `origin` khi so sánh các lát dữ liệu có ngày bắt đầu khác nhau.
