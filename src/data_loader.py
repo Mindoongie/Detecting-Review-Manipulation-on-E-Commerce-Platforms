@@ -345,7 +345,8 @@ def generate_mock_data(
 
     # Chia khoảng 14% user là tài khoản đáng ngờ (có hành vi burst + viết lẫn review thật/giả)
     n_suspicious_users = max(10, int(n_users * 0.14))
-    suspicious_user_set = set(user_ids[:n_suspicious_users])
+    # Giữ thứ tự cố định (không dùng set) để seed tái lập hoàn toàn qua các process.
+    suspicious_users = user_ids[:n_suspicious_users].tolist()
 
     # Phân phối bậc user (giữ tỷ lệ cao user ít hoạt động < 3 reviews)
     user_weights = rng.pareto(a=1.6, size=n_users) + 0.5
@@ -392,7 +393,7 @@ def generate_mock_data(
         records.append((u_id, p_id, rating, body, ts, 0))
 
     # 2) Sinh fake reviews (phân bố vào các đợt nhỏ của nhóm suspicious users + một phần ngẫu nhiên)
-    sus_users = list(suspicious_user_set)
+    sus_users = suspicious_users
     idx_f = 0
     while idx_f < n_fake_target:
         # 65% đi theo burst trong ngày của 1 tài khoản, 35% đơn lẻ ngẫu nhiên

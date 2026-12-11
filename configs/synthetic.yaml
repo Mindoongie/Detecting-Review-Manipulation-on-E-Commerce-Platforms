@@ -1,0 +1,39 @@
+# TV5 (Chi) — Giai đoạn 2: Synthetic Collusion Injection
+# Dùng với: python scripts/run_synthetic_eval.py
+seed: 2026
+
+injection:
+  # Số nhóm cấu kết (attack + promotion) và nhóm đối chứng hợp lệ.
+  n_collusion_groups: 8
+  n_control_groups: 2
+
+  # Kích thước nhóm (số tài khoản cũ tham gia) và số sản phẩm mục tiêu.
+  group_size: [5, 8]
+  n_products_per_group: [4, 7]
+
+  # Mỗi thành viên chỉ đánh giá một phần sản phẩm của nhóm (khó hơn bản mock GĐ1).
+  participation: [0.60, 0.85]
+
+  # Chiến dịch rải rác nhiều ngày; đối chứng hợp lệ dồn trong vài ngày.
+  campaign_days: [7, 21]
+  control_days: [3, 7]
+
+  # Chỉ bơm trong khoảng 10%–55% thời gian của Validation (đủ lịch sử để khai phá tuần).
+  window_start_fraction: 0.10
+  window_end_fraction: 0.55
+
+  # Tài khoản cũ phải có tối thiểu số review trong Train.
+  min_user_history: 3
+  min_product_reviews: 3
+
+  # Tỷ lệ nhóm dìm sao (attack) trong các nhóm cấu kết; phần còn lại là promotion.
+  attack_ratio: 0.40
+
+  # Xác suất một review dùng lại đúng văn bản mẫu của nhóm (tạo gần trùng cho GCS).
+  duplicate_text_prob: 0.25
+
+evaluation:
+  # Ngưỡng Jaccard thành viên để coi một candidate là khớp ground truth.
+  tau: 0.50
+  # Top-K candidate group theo support để đo Top-K Recovery.
+  top_k: [10, 20, 50]

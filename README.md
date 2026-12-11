@@ -122,7 +122,9 @@ npm run demo:stage2
 Lưu ý: mốc `--cutoff 2024-01-15` chỉ là ví dụ; mốc chia tập chính thức do TV5 chốt.
 Module không huấn luyện B1; TV5 ghép bảng feature với nội dung của TV3 bằng `review_id`.
 
-### TV5 — Chia tập, metric & baseline B0/B1 (nhánh `cheese`)
+### TV5 — Chia tập, metric, baseline B0/B1 & Synthetic Injection (nhánh `cheese`)
+
+**Giai đoạn 1 — benchmark B0/B1**
 
 - `config/config.yaml`: cấu hình split theo thời gian, snapshot `W`, đặc trưng B0/B1,
   `LogisticRegression` & `LightGBM`, thước đo.
@@ -137,10 +139,26 @@ Module không huấn luyện B1; TV5 ghép bảng feature với nội dung của
   giữ nguyên Test cuối.
 - Chi tiết: [`docs/tv5_benchmark_protocol.md`](docs/tv5_benchmark_protocol.md).
 
+**Giai đoạn 2 — Synthetic Collusion Injection + B2/B3 trên Validation**
+
+- `src/synthetic_injection.py`: bơm nhóm `attack` / `promotion` / `control` vào Validation.
+  Thành viên là tài khoản cũ có lịch sử thật, tham gia một phần sản phẩm, thời gian rải rác;
+  control là đợt tăng review hợp lệ để đo false alarm.
+- `scripts/run_synthetic_eval.py`: chạy pipeline TV1–TV4 để tính B2/B3, ghép B0–B3, huấn luyện
+  LR/LightGBM, đánh giá review-level + phục hồi nhóm Jaccard 1–1 / Top-K / P–R thành viên.
+- `configs/synthetic.yaml`: tham số injection, `τ`, Top-K.
+- Chi tiết: [`docs/tv5_synthetic_injection.md`](docs/tv5_synthetic_injection.md).
+
 ```bash
-pytest tests/test_tv5_phase1.py -v
+pytest tests/test_tv5_phase1.py tests/test_tv5_phase2.py -v
 python scripts/run_baselines.py
 python scripts/run_baselines.py --config config/config_yelpzip.yaml  # dữ liệu thật yelpzip
+
+# GĐ2: bơm synthetic + chạy B2/B3 trên Validation
+python scripts/run_synthetic_eval.py --source interim --dataset yelpzip \
+  --tv5-config config/config_yelpzip.yaml --model logistic_regression
+python scripts/run_synthetic_eval.py --source mock --mock-reviews 10000 \
+  --model logistic_regression
 ```
 
 ## Tài liệu
